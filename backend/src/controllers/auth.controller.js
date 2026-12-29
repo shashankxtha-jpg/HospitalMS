@@ -28,7 +28,7 @@ function userResponse(user) {
 }
 
 async function addPatientProfile(client, userId, details) {
-  const temporaryCode = `TEMP-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+  const temporaryCode = `TMP-${userId}`;
   const patient = await client.query(
     `INSERT INTO patients (
       patient_code, user_id, full_name, date_of_birth, gender, phone, email, address,
