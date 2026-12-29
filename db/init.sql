@@ -55,6 +55,19 @@ CREATE TABLE doctors (
 );
 CREATE INDEX idx_doctors_department ON doctors(department_id);
 
+-- Weekly availability for each doctor (who is available on which day/time)
+CREATE TABLE doctor_schedules (
+  id           INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  doctor_id    INT NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  day_of_week  VARCHAR(15) NOT NULL
+               CHECK (day_of_week IN ('Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday')),
+  start_time   TIME NOT NULL,
+  end_time     TIME NOT NULL,
+  is_available BOOLEAN NOT NULL DEFAULT TRUE,
+  CHECK (end_time > start_time)
+);
+CREATE INDEX idx_doctor_schedules_doctor ON doctor_schedules(doctor_id);
+
 -- =====================================================
 -- 3. PATIENTS
 -- =====================================================
@@ -89,7 +102,7 @@ CREATE TABLE appointments (
   reason            TEXT,
   notes             TEXT,
   status            VARCHAR(20) NOT NULL DEFAULT 'scheduled'
-                    CHECK (status IN ('scheduled','completed','cancelled','no_show')),
+                    CHECK (status IN ('scheduled','checked_in','in_consultation','completed','cancelled','no_show')),
   created_by        INT REFERENCES users(id) ON DELETE SET NULL,
   created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -99,7 +112,7 @@ CREATE INDEX idx_appt_doctor_date ON appointments(doctor_id, appointment_date);
 -- A doctor cannot have two active appointments at the same date and time
 CREATE UNIQUE INDEX uq_appt_doctor_slot
   ON appointments(doctor_id, appointment_date, appointment_time)
-  WHERE status IN ('scheduled','completed');
+  WHERE status IN ('scheduled','checked_in','in_consultation','completed');
 
 -- =====================================================
 -- 5. WARDS, BEDS, ADMISSIONS (IPD)
@@ -292,3 +305,22 @@ INSERT INTO lab_tests (name, description, price, normal_range) VALUES
   ('Complete Blood Count', 'CBC panel', 500, 'Varies by parameter'),
   ('Blood Sugar (Fasting)', 'Fasting glucose', 150, '70-100 mg/dL'),
   ('Urine Routine', 'Routine urine examination', 200, 'Varies by parameter');
+
+-- Sample weekly schedules for doctors (by department)
+INSERT INTO doctor_schedules (doctor_id, day_of_week, start_time, end_time, is_available)
+SELECT id, 'Monday', '09:00', '13:00', true FROM doctors WHERE department_id = 1 LIMIT 2; -- General Medicine
+
+INSERT INTO doctor_schedules (doctor_id, day_of_week, start_time, end_time, is_available)
+SELECT id, 'Monday', '14:00', '18:00', true FROM doctors WHERE department_id = 1 LIMIT 1;
+
+INSERT INTO doctor_schedules (doctor_id, day_of_week, start_time, end_time, is_available)
+SELECT id, 'Wednesday', '10:00', '14:00', true FROM doctors WHERE department_id = 2 LIMIT 1; -- Pediatrics
+
+INSERT INTO doctor_schedules (doctor_id, day_of_week, start_time, end_time, is_available)
+SELECT id, 'Wednesday', '15:00', '19:00', true FROM doctors WHERE department_id = 2 LIMIT 1;
+
+INSERT INTO doctor_schedules (doctor_id, day_of_week, start_time, end_time, is_available)
+SELECT id, 'Friday', '09:00', '12:00', true FROM doctors WHERE department_id = 3 LIMIT 1; -- Cardiology
+
+INSERT INTO doctor_schedules (doctor_id, day_of_week, start_time, end_time, is_available)
+SELECT id, 'Friday', '14:00', '18:00', true FROM doctors WHERE department_id = 3 LIMIT 1;
